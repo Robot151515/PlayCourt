@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Profile {
+  id           String    @id @db.Uuid
+  fullName     String    @map("full_name")
+  phoneNumber  String?   @map("phone_number")
+  avatarUrl    String?   @map("avatar_url")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  bookings     Booking[]
+  reviews      Review[]
+
+  @@map("pc_profiles")
+}
+
+model Sport {
+  id        String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name      String   @unique
+  iconName  String?  @map("icon_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  courts    Court[]
+
+  @@map("pc_sports")
+}
+
+model Court {
+  id              String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sportId         String   @map("sport_id") @db.Uuid
+  name            String
+  description     String?
+  locationText    String   @map("location_text")
+  googleMapsUrl   String?  @map("google_maps_url")
+  pricePerHour    Decimal  @map("price_per_hour") @db.Decimal
+  openTime        DateTime @map("open_time") @db.Time
+  closeTime       DateTime @map("close_time") @db.Time
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  sport           Sport           @relation(fields: [sportId], references: [id], onDelete: Restrict)
+  images          CourtImage[]
+  courtFacilities CourtFacility[]
+  bookings        Booking[]
+  reviews         Review[]
+
+  @@map("pc_courts")
+}
+
+model CourtImage {
+  id        String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  courtId   String   @map("court_id") @db.Uuid
+  imageUrl  String   @map("image_url")
+  isPrimary Boolean? @default(false) @map("is_primary")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  court     Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+
+  @@map("pc_court_images")
+}
+
+model Facility {
+  id        String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name      String   @unique
+  iconName  String?  @map("icon_name")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  courtFacilities CourtFacility[]
+
+  @@map("pc_facilities")
+}
+
+model CourtFacility {
+  courtId    String @map("court_id") @db.Uuid
+  facilityId String @map("facility_id") @db.Uuid
+
+  court      Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  facility   Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@id([courtId, facilityId])
+  @@map("pc_court_facilities")
+}
+
+model Booking {
+  id            String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  customerId    String   @map("customer_id") @db.Uuid
+  courtId       String   @map("court_id") @db.Uuid
+  bookingDate   DateTime @map("booking_date") @db.Date
+  startTime     DateTime @map("start_time") @db.Time
+  durationHours Int      @map("duration_hours")
+  totalPrice    Decimal  @map("total_price") @db.Decimal
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  customer      Profile  @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  court         Court    @relation(fields: [courtId], references: [id], onDelete: Restrict)
+  review        Review?
+
+  @@map("pc_bookings")
+}
+
+model Review {
+  id         String   @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  bookingId  String   @unique @map("booking_id") @db.Uuid
+  courtId    String   @map("court_id") @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  booking    Booking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  court      Court    @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  customer   Profile  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@map("pc_reviews")
+}

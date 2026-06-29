@@ -1,0 +1,219 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model admins {
+  id         String   @id
+  name       String
+  email      String   @unique
+  phone      String?
+  photo_url  String?
+  created_at DateTime @default(now())
+}
+
+model customers {
+  id         String   @id
+  name       String
+  phone      String?
+  address    String?
+  note       String?
+  created_at DateTime @default(now())
+  orders     orders[]
+}
+
+model fmc_bookings {
+  id          String    @id
+  user_id     String
+  room_id     String
+  tanggal     String
+  jam_mulai   String
+  jam_selesai String
+  keperluan   String
+  status      String    @default("Disetujui")
+  created_at  DateTime  @default(now())
+  fmc_rooms   fmc_rooms @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  fmc_users   fmc_users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model fmc_favorites {
+  id        String    @id
+  user_id   String
+  room_id   String
+  fmc_rooms fmc_rooms @relation(fields: [room_id], references: [id], onDelete: Cascade)
+  fmc_users fmc_users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, room_id])
+}
+
+model fmc_rooms {
+  id            String          @id
+  nama          String
+  gedung        String
+  lantai        Int
+  kapasitas     Int
+  fasilitas     String?
+  foto_url      String?
+  fmc_bookings  fmc_bookings[]
+  fmc_favorites fmc_favorites[]
+  fmc_schedules fmc_schedules[]
+}
+
+model fmc_schedules {
+  id          String    @id
+  room_id     String
+  mata_kuliah String
+  dosen       String
+  hari        String
+  jam_mulai   String
+  jam_selesai String
+  fmc_rooms   fmc_rooms @relation(fields: [room_id], references: [id], onDelete: Cascade)
+}
+
+model fmc_users {
+  id            String          @id
+  email         String          @unique
+  nama          String
+  created_at    DateTime        @default(now())
+  fmc_bookings  fmc_bookings[]
+  fmc_favorites fmc_favorites[]
+}
+
+model orders {
+  id             String     @id
+  invoice        String     @unique
+  customer_id    String?
+  service_id     String?
+  weight         Float
+  price          Float
+  total          Float
+  status         String     @default("Menunggu")
+  payment_status String     @default("Belum Lunas")
+  payment_method String?
+  entry_date     DateTime   @default(now())
+  finish_date    DateTime?
+  note           String?
+  created_at     DateTime   @default(now())
+  customers      customers? @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+  services       services?  @relation(fields: [service_id], references: [id])
+  payments       payments[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model payments {
+  id         String   @id
+  order_id   String?
+  amount     Float
+  method     String
+  paid_at    DateTime @default(now())
+  created_at DateTime @default(now())
+  orders     orders?  @relation(fields: [order_id], references: [id], onDelete: Cascade)
+}
+
+model pc_bookings {
+  id             String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  customer_id    String      @db.Uuid
+  court_id       String      @db.Uuid
+  booking_date   DateTime    @db.Date
+  start_time     DateTime    @db.Time(6)
+  duration_hours Int
+  total_price    Decimal     @db.Decimal
+  status         String      @default("ACTIVE")
+  created_at     DateTime    @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime    @default(now()) @db.Timestamptz(6)
+  pc_courts      pc_courts   @relation(fields: [court_id], references: [id])
+  pc_profiles    pc_profiles @relation(fields: [customer_id], references: [id])
+  pc_reviews     pc_reviews?
+}
+
+model pc_court_facilities {
+  court_id      String        @db.Uuid
+  facility_id   String        @db.Uuid
+  pc_courts     pc_courts     @relation(fields: [court_id], references: [id], onDelete: Cascade)
+  pc_facilities pc_facilities @relation(fields: [facility_id], references: [id], onDelete: Cascade)
+
+  @@id([court_id, facility_id])
+}
+
+model pc_court_images {
+  id         String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  court_id   String    @db.Uuid
+  image_url  String
+  is_primary Boolean?  @default(false)
+  created_at DateTime  @default(now()) @db.Timestamptz(6)
+  pc_courts  pc_courts @relation(fields: [court_id], references: [id], onDelete: Cascade)
+}
+
+model pc_courts {
+  id                  String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  sport_id            String                @db.Uuid
+  name                String
+  description         String?
+  location_text       String
+  google_maps_url     String?
+  price_per_hour      Decimal               @db.Decimal
+  open_time           DateTime              @db.Time(6)
+  close_time          DateTime              @db.Time(6)
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  updated_at          DateTime              @default(now()) @db.Timestamptz(6)
+  pc_bookings         pc_bookings[]
+  pc_court_facilities pc_court_facilities[]
+  pc_court_images     pc_court_images[]
+  pc_sports           pc_sports             @relation(fields: [sport_id], references: [id])
+  pc_reviews          pc_reviews[]
+}
+
+model pc_facilities {
+  id                  String                @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name                String                @unique
+  icon_name           String?
+  created_at          DateTime              @default(now()) @db.Timestamptz(6)
+  pc_court_facilities pc_court_facilities[]
+}
+
+model pc_profiles {
+  id           String        @id @db.Uuid
+  full_name    String
+  phone_number String?
+  avatar_url   String?
+  created_at   DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime      @default(now()) @db.Timestamptz(6)
+  pc_bookings  pc_bookings[]
+  pc_reviews   pc_reviews[]
+}
+
+model pc_reviews {
+  id          String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  booking_id  String      @unique @db.Uuid
+  court_id    String      @db.Uuid
+  customer_id String      @db.Uuid
+  rating      Int
+  comment     String?
+  created_at  DateTime    @default(now()) @db.Timestamptz(6)
+  pc_bookings pc_bookings @relation(fields: [booking_id], references: [id])
+  pc_courts   pc_courts   @relation(fields: [court_id], references: [id], onDelete: Cascade)
+  pc_profiles pc_profiles @relation(fields: [customer_id], references: [id], onDelete: Cascade)
+}
+
+model pc_sports {
+  id         String      @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  name       String      @unique
+  icon_name  String?
+  created_at DateTime    @default(now()) @db.Timestamptz(6)
+  pc_courts  pc_courts[]
+}
+
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model services {
+  id         String   @id
+  name       String
+  price      Float
+  unit       String
+  created_at DateTime @default(now())
+  orders     orders[]
+}
